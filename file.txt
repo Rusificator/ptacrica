@@ -1,0 +1,115 @@
+```cpp
+#include <iostream>
+#include <cmath>
+#include <cfloat>   // для DBL_EPSILON (не обязательно)
+
+// ---------- Исходная подынтегральная функция ----------
+double f(double t) {
+    // Пример: f(t) = t
+    return t;
+    // Для другого варианта замените эту строку,
+    // например: return sin(t); или return exp(t);
+}
+
+// ---------- Вычисление интеграла методом правых прямоугольников
+//            с контролем точности по правилу Рунге ----------
+double integrate(double a, double x, double eps) {
+    if (a == x) return 0.0;
+
+    int n = 1;                       // начальное число разбиений
+    double h = (x - a) / n;          // шаг
+    double I_old = f(x) * h;         // интеграл при n = 1 (правая точка)
+
+    while (true) {
+        n *= 2;                      // удваиваем число отрезков
+        h = (x - a) / n;            // новый шаг
+        double I_new = 0.0;
+
+        // Суммируем значения в правых концах отрезков
+        for (int i = 1; i <= n; ++i) {
+            I_new += f(a + i * h);
+        }
+        I_new *= h;
+
+        // Проверка достигнутой точности (правило Рунге)
+        if (std::fabs(I_new - I_old) < eps) {
+            return I_new;
+        }
+        I_old = I_new;
+    }
+}
+
+// ---------- Функция уравнения F(x) - C ----------
+double equation(double x, double C, double eps1) {
+    // F(x) = интеграл от a до x f(t) dt
+    // a передаётся глобально (или можно хранить как глобальную переменную)
+    // В main мы зададим a
+    // Чтобы не плодить лишние параметры, будем использовать глобальную a
+    extern double A; // объявление (определение будет в main)
+    return integrate(A, x, eps1) - C;
+}
+
+// Глобальная переменная для нижнего предела интегрирования
+double A;
+
+int main() {
+    using namespace std;
+
+    double b, C, eps1, eps2;
+
+    cout << "Введите нижний предел интегрирования a: ";
+    cin >> A;
+    cout << "Введите верхний предел отрезка поиска корня b: ";
+    cin >> b;
+    cout << "Введите значение C (правая часть уравнения): ";
+    cin >> C;
+    cout << "Введите точность вычисления интеграла eps1: ";
+    cin >> eps1;
+    cout << "Введите точность решения уравнения eps2: ";
+    cin >> eps2;
+
+    if (A >= b) {
+        cerr << "Ошибка: должно быть a < b." << endl;
+        return 1;
+    }
+
+    // Вычисляем значения на концах отрезка [a, b]
+    double Fa = integrate(A, A, eps1);          // = 0
+    double Fb = integrate(A, b, eps1);
+    double Ga = Fa - C;      // F(a) - C
+    double Gb = Fb - C;      // F(b) - C
+
+    // Проверка применимости метода дихотомии
+    if (Ga * Gb > 0) {
+        cerr << "Ошибка: на концах отрезка функция F(x)-C не меняет знак." << endl;
+        cerr << "F(a)-C = " << Ga << ", F(b)-C = " << Gb << endl;
+        return 1;
+    }
+
+    // Метод дихотомии (бисекции)
+    double left = A, right = b;
+    while (right - left > eps2) {
+        double mid = (left + right) / 2.0;
+        double Fmid = integrate(A, mid, eps1);
+        double Gmid = Fmid - C;
+
+        if (Ga * Gmid > 0) {
+            left = mid;
+            Ga = Gmid;   // для ускорения можно не пересчитывать Ga, но мы обновляем
+        } else {
+            right = mid;
+            // Gb не обновляем явно, так как знак противоположный
+        }
+    }
+
+    double x_root = (left + right) / 2.0;
+    double F_root = integrate(A, x_root, eps1);
+
+    cout << "\nРешение уравнения F(x) - C = 0:" << endl;
+    cout << "x = " << x_root << endl;
+    cout << "F(x) = " << F_root << endl;
+    cout << "Проверка: F(x) - C = " << F_root - C << endl;
+
+    return 0;
+}
+```
